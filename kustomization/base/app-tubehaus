@@ -1,0 +1,87 @@
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: tubehaus
+spec:
+  tls:
+  - secretName: tubehaus-certs
+    hosts:
+    - tubehaus.kotimme.cc
+  rules:
+  - host: tubehaus.kotimme.cc
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: tubehaus-web
+            port:
+              name: tubehaus-web
+---
+apiVersion: v1
+kind: Service
+metadata:
+    name: tubehaus-web
+spec:
+    ports:
+      - name: tubehaus-web
+        port: 80
+        targetPort: tubehaus-web
+    selector:
+        app: tubehaus
+    type: NodePort
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: tubehaus
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: tubehaus
+  serviceName: "tubehaus"
+  template:
+    metadata:
+      labels:
+        app: tubehaus
+    spec:
+      containers:
+      - name: tubehaus-web
+        image: hcr.io/biolend83/tubehaus-web:latest
+        imagePullPolicy: Always
+        ports:
+        - name: tubehaus-web
+          containerPort: 8080
+          
+      - name: tubehaus
+        image: ghcr.io/biolend83/tubehaus:latest
+        imagePullPolicy: Always
+        volumeMounts:
+        - name: dir
+          mountPath: /data
+          subPath: piper
+          
+      - name: whisper
+        image: rhasspy/wyoming-whisper:latest
+        imagePullPolicy: IfNotPresent
+        args:
+        - --model
+        - tiny-int8
+        - --language
+        - fi
+        ports:
+        - name: whisper
+          containerPort: 10300
+        volumeMounts:
+        - name: dir
+          mountPath: /data
+          subPath: whisper
+          
+      volumes:
+        - name: tube
+          persistentVolumeClaim:
+           claimName: nfs
+        - name: time           
